@@ -1,0 +1,152 @@
+openapi: 3.0.3
+info:
+  title: Blanket Run API
+  version: 1.0.0
+  description: >
+    REST API exposed via Amazon API Gateway HTTP API backed by AWS Lambda and Amazon DynamoDB.
+    Uses atomic conditional writes and transactions to prevent duplicate volunteer claims and overselling.
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        '200':
+          description: Service healthy
+  /analytics/dashboard:
+    get:
+      summary: Real-time dashboard KPIs, charts, urgent requests, and activity feed
+      responses:
+        '200':
+          description: Aggregated analytics payload
+  /centres:
+    get:
+      summary: List collection centres
+      responses:
+        '200': { description: OK }
+    post:
+      summary: Create collection centre
+      responses:
+        '201': { description: Created }
+  /centres/{id}:
+    put:
+      summary: Update collection centre
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Updated }
+  /inventory:
+    get:
+      summary: List inventory batches
+      responses:
+        '200': { description: OK }
+    post:
+      summary: Add blanket or jacket donation batch
+      responses:
+        '201': { description: Created }
+  /inventory/{id}:
+    put:
+      summary: Adjust inventory batch with non-negative invariant validation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Updated }
+        '409': { description: Stock invariant violation }
+  /shelters:
+    get:
+      summary: List shelters
+      responses:
+        '200': { description: OK }
+    post:
+      summary: Register shelter
+      responses:
+        '201': { description: Created }
+  /shelters/{id}:
+    put:
+      summary: Update shelter profile
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Updated }
+        '404': { description: Not found }
+  /requests:
+    get:
+      summary: List shelter requests
+      responses:
+        '200': { description: OK }
+    post:
+      summary: Submit shelter winter donation request
+      responses:
+        '201': { description: Created }
+  /requests/{id}/preview:
+    get:
+      summary: Preview impact of changing shelter requirement quantities
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: blankets
+          in: query
+          schema: { type: integer }
+        - name: jackets
+          in: query
+          schema: { type: integer }
+      responses:
+        '200': { description: Impact preview }
+  /requests/{id}:
+    put:
+      summary: Update shelter requirement safely (preserves delivered items & active pickups)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Updated }
+        '409': { description: Delivered floor or active pickup protection }
+  /bundles:
+    get:
+      summary: List all donation bundles
+      responses:
+        '200': { description: OK }
+    post:
+      summary: Publish a new donation bundle from available stock
+      responses:
+        '201': { description: Created }
+        '409': { description: Insufficient stock }
+  /pickups/{id}/claim:
+    post:
+      summary: Atomically claim a bundle (DynamoDB TransactWriteCommand)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Claim succeeded and stock reserved }
+        '409': { description: ConditionalCheckFailedException — duplicate claim blocked }
+  /pickups/{id}/status:
+    put:
+      summary: Transition pickup status (In Transit, Delivered, Cancelled)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Status updated atomically }
+        '409': { description: Invalid transition or conditional failure }
+  /deliveries:
+    get:
+      summary: List deliveries and full audit trails
+      responses:
+        '200': { description: OK }

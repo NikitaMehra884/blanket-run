@@ -1,0 +1,437 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Blanket Run — Winter Donation & Shelter Delivery Coordination Platform.
+  Serverless backend using API Gateway HTTP API, AWS Lambda (Node.js 20), and Amazon DynamoDB
+  with atomic conditional writes and transactions.
+
+Parameters:
+  EnvironmentName:
+    Type: String
+    Default: prod
+    AllowedValues: [dev, staging, prod]
+  AllowedOrigin:
+    Type: String
+    Default: '*'
+    Description: Amplify frontend URL for production CORS (e.g., https://main.d1234.amplifyapp.com)
+
+Globals:
+  Function:
+    Runtime: nodejs20.x
+    Timeout: 15
+    MemorySize: 256
+    CodeUri: lambda/
+    Environment:
+      Variables:
+        CENTRES_TABLE: !Ref CollectionCentresTable
+        INVENTORY_TABLE: !Ref InventoryTable
+        SHELTERS_TABLE: !Ref SheltersTable
+        REQUESTS_TABLE: !Ref ShelterRequestsTable
+        PICKUPS_TABLE: !Ref PickupClaimsTable
+        DELIVERIES_TABLE: !Ref DeliveriesTable
+        ALLOWED_ORIGIN: !Ref AllowedOrigin
+
+Resources:
+  # =========================================================
+  # Amazon API Gateway HTTP API
+  # =========================================================
+  BlanketRunHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: !Ref EnvironmentName
+      CorsConfiguration:
+        AllowOrigins:
+          - !Ref AllowedOrigin
+        AllowHeaders:
+          - Content-Type
+          - Authorization
+          - X-Amz-Date
+        AllowMethods:
+          - GET
+          - POST
+          - PUT
+          - PATCH
+          - DELETE
+          - OPTIONS
+
+  # =========================================================
+  # Amazon DynamoDB Tables (6 Core Tables, On-Demand Billing)
+  # =========================================================
+  CollectionCentresTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub 'BlanketRun-CollectionCentres-${EnvironmentName}'
+      BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+        - AttributeName: status
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: status-index
+          KeySchema:
+            - AttributeName: status
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  InventoryTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub 'BlanketRun-Inventory-${EnvironmentName}'
+      BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+        - AttributeName: centreId
+          AttributeType: S
+        - AttributeName: itemType
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: centreId-itemType-index
+          KeySchema:
+            - AttributeName: centreId
+              KeyType: HASH
+            - AttributeName: itemType
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  SheltersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub 'BlanketRun-Shelters-${EnvironmentName}'
+      BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+
+  ShelterRequestsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub 'BlanketRun-ShelterRequests-${EnvironmentName}'
+      BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+        - AttributeName: status
+          AttributeType: S
+        - AttributeName: priority
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: status-priority-index
+          KeySchema:
+            - AttributeName: status
+              KeyType: HASH
+            - AttributeName: priority
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  PickupClaimsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub 'BlanketRun-PickupClaims-${EnvironmentName}'
+      BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+        - AttributeName: status
+          AttributeType: S
+        - AttributeName: requestId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: status-index
+          KeySchema:
+            - AttributeName: status
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+        - IndexName: requestId-index
+          KeySchema:
+            - AttributeName: requestId
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  DeliveriesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub 'BlanketRun-Deliveries-${EnvironmentName}'
+      BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+        - AttributeName: bundleId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: bundleId-index
+          KeySchema:
+            - AttributeName: bundleId
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  # =========================================================
+  # AWS Lambda Functions
+  # =========================================================
+  CentresFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: centres.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref CollectionCentresTable
+      Events:
+        ListCentres:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BlanketRunHttpApi
+            Path: /centres
+            Method: GET
+        CreateCentre:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BlanketRunHttpApi
+            Path: /centres
+            Method: POST
+        UpdateCentre:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BlanketRunHttpApi
+            Path: /centres/{id}
+            Method: PUT
+
+  InventoryFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: inventory.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref InventoryTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref PickupClaimsTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref CollectionCentresTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref SheltersTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref ShelterRequestsTable
+      Events:
+        ListInventory:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BlanketRunHttpApi
+            Path: /inventory
+            Method: GET
+        AddDonation:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BlanketRunHttpApi
+            Path: /inventory
+            Method: POST
+        UpdateInventory:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BlanketRunHttpApi
+            Path: /inventory/{id}
+            Method: PUT
+        CreateBundle:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BlanketRunHttpApi
+            Path: /bundles
+            Method: POST
+
+  SheltersFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: shelters.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref SheltersTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ShelterRequestsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref PickupClaimsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref InventoryTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref DeliveriesTable
+      Events:
+        ListShelters:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BlanketRunHttpApi
+            Path: /shelters
+            Method: GET
+        CreateShelter:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BlanketRunHttpApi
+            Path: /shelters
+            Method: POST
+        UpdateShelter:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BlanketRunHttpApi
+            Path: /shelters/{id}
+            Method: PUT
+        ListRequests:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BlanketRunHttpApi
+            Path: /requests
+            Method: GET
+        CreateRequest:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BlanketRunHttpApi
+            Path: /requests
+            Method: POST
+        PreviewRequest:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BlanketRunHttpApi
+            Path: /requests/{id}/preview
+            Method: GET
+        UpdateRequest:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BlanketRunHttpApi
+            Path: /requests/{id}
+            Method: PUT
+
+  PickupsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: pickups.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref PickupClaimsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref InventoryTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ShelterRequestsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref DeliveriesTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref SheltersTable
+      Events:
+        ListBundles:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BlanketRunHttpApi
+            Path: /bundles
+            Method: GET
+        ClaimPickup:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BlanketRunHttpApi
+            Path: /pickups/{id}/claim
+            Method: POST
+        UpdatePickupStatus:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BlanketRunHttpApi
+            Path: /pickups/{id}/status
+            Method: PUT
+
+  DeliveriesFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: deliveries.handler
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref DeliveriesTable
+      Events:
+        ListDeliveries:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BlanketRunHttpApi
+            Path: /deliveries
+            Method: GET
+
+  AnalyticsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: analytics.handler
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref CollectionCentresTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref InventoryTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref SheltersTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref ShelterRequestsTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref PickupClaimsTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref DeliveriesTable
+      Events:
+        Health:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BlanketRunHttpApi
+            Path: /health
+            Method: GET
+        DashboardAnalytics:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BlanketRunHttpApi
+            Path: /analytics/dashboard
+            Method: GET
+
+Outputs:
+  ApiBaseUrl:
+    Description: Amazon API Gateway HTTP API Base URL (copy into VITE_API_BASE_URL)
+    Value: !Sub 'https://${BlanketRunHttpApi}.execute-api.${AWS::Region}.amazonaws.com/${EnvironmentName}'
+  AwsRegion:
+    Description: AWS region where the stack is deployed (copy into VITE_AWS_REGION)
+    Value: !Ref AWS::Region
+  DynamoDBTables:
+    Description: Created DynamoDB tables
+    Value: !Sub '${CollectionCentresTable}, ${InventoryTable}, ${SheltersTable}, ${ShelterRequestsTable}, ${PickupClaimsTable}, ${DeliveriesTable}'

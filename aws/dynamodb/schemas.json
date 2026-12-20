@@ -1,0 +1,65 @@
+{
+  "service": "Blanket Run — Amazon DynamoDB Schema Specification",
+  "billingMode": "PAY_PER_REQUEST",
+  "encryption": "AWS_OWNED_KEY (SSEEnabled: true)",
+  "pointInTimeRecovery": true,
+  "tables": [
+    {
+      "logicalName": "CollectionCentres",
+      "tableNamePattern": "BlanketRun-CollectionCentres-{env}",
+      "partitionKey": { "name": "id", "type": "S" },
+      "globalSecondaryIndexes": [
+        { "indexName": "status-index", "partitionKey": "status (S)", "projection": "ALL" }
+      ],
+      "sampleAttributes": ["id", "name", "address", "city", "coordinator", "phone", "hours", "capacity", "status", "createdAt"]
+    },
+    {
+      "logicalName": "Inventory",
+      "tableNamePattern": "BlanketRun-Inventory-{env}",
+      "partitionKey": { "name": "id", "type": "S" },
+      "globalSecondaryIndexes": [
+        { "indexName": "centreId-itemType-index", "partitionKey": "centreId (S)", "sortKey": "itemType (S)", "projection": "ALL" }
+      ],
+      "invariant": "quantity === availableQty + reservedQty + deliveredQty AND all values >= 0",
+      "optimisticLockField": "version (N)",
+      "sampleAttributes": ["id", "itemType", "label", "quantity", "availableQty", "reservedQty", "deliveredQty", "condition", "centreId", "donationDate", "status", "version"]
+    },
+    {
+      "logicalName": "Shelters",
+      "tableNamePattern": "BlanketRun-Shelters-{env}",
+      "partitionKey": { "name": "id", "type": "S" },
+      "globalSecondaryIndexes": [],
+      "sampleAttributes": ["id", "name", "location", "contactName", "contactPhone", "contactEmail", "bedCapacity"]
+    },
+    {
+      "logicalName": "ShelterRequests",
+      "tableNamePattern": "BlanketRun-ShelterRequests-{env}",
+      "partitionKey": { "name": "id", "type": "S" },
+      "globalSecondaryIndexes": [
+        { "indexName": "status-priority-index", "partitionKey": "status (S)", "sortKey": "priority (S)", "projection": "ALL" }
+      ],
+      "optimisticLockField": "version (N)",
+      "sampleAttributes": ["id", "shelterId", "requiredBlankets", "requiredJackets", "fulfilledBlankets", "fulfilledJackets", "reservedBlankets", "reservedJackets", "priority", "status", "notes", "createdAt", "updatedAt", "version"]
+    },
+    {
+      "logicalName": "PickupClaims",
+      "tableNamePattern": "BlanketRun-PickupClaims-{env}",
+      "partitionKey": { "name": "id", "type": "S" },
+      "globalSecondaryIndexes": [
+        { "indexName": "status-index", "partitionKey": "status (S)", "projection": "ALL" },
+        { "indexName": "requestId-index", "partitionKey": "requestId (S)", "projection": "ALL" }
+      ],
+      "concurrencyGuard": "ConditionExpression: #status = :available AND version = :expectedVersion",
+      "sampleAttributes": ["id", "code", "centreId", "shelterId", "requestId", "items", "totalBlankets", "totalJackets", "priority", "pickupWindow", "distanceKm", "status", "stockReserved", "assignedVolunteerId", "assignedVolunteerName", "claimedAt", "deliveredAt", "version"]
+    },
+    {
+      "logicalName": "Deliveries",
+      "tableNamePattern": "BlanketRun-Deliveries-{env}",
+      "partitionKey": { "name": "id", "type": "S" },
+      "globalSecondaryIndexes": [
+        { "indexName": "bundleId-index", "partitionKey": "bundleId (S)", "projection": "ALL" }
+      ],
+      "sampleAttributes": ["id", "bundleId", "bundleCode", "centreId", "shelterId", "requestId", "volunteerId", "volunteerName", "blankets", "jackets", "status", "eta", "notes", "timeline"]
+    }
+  ]
+}
