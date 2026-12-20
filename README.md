@@ -112,7 +112,11 @@ VITE_AWS_REGION=ap-south-1
 
 ## Documentation
 
+- [API Reference](docs/API_REFERENCE.md)
+- [AWS Console & CLI Readiness Guide (incl. cost & cleanup)](docs/AWS_CONSOLE_GUIDE.md)
 - [AWS Deployment Guide](docs/AWS_DEPLOYMENT.md)
 - [Hackathon Project Write-Up](docs/HACKATHON_WRITEUP.md)
-- [Demo Video Script (< 3 min)](docs/DEMO_SCRIPT.md)
-- [Submission, Screenshot & Video Checklist](docs/SUBMISSION_CHECKLIST.md)
+- [Demo Video Script (< 3 min) & Screenshot Checklist](docs/DEMO_SCRIPT.md)
+- [Submission Checklist](docs/SUBMISSION_CHECKLIST.md)
+
+> **Deployment Disclosure:** AWS cloud deployment has **not** been performed from this repository because no AWS billing account is attached. All AWS services (API Gateway HTTP API, 6 AWS Lambda Node.js 20 handlers, 6 Amazon DynamoDB tables with GSIs & PITR, SAM template, and Amplify Hosting spec) are fully implemented, validated with `sam validate` / `sam build`, and tested locally via `npm.cmd test`. The live UI runs in clearly labeled **Local Demo Mode** (`LOCAL DEMO MODE` badge).

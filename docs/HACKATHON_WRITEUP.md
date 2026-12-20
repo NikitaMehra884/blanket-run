@@ -2,7 +2,8 @@
 
 **Event:** WeMakeDevs Winter Hacks 2026 × AWS Builder Center  
 **Track:** Social Impact / Cloud Logistics  
-**Live Stack:** React + Vite + Tailwind CSS · AWS Amplify · API Gateway · AWS Lambda · Amazon DynamoDB
+**Stack:** React + Vite + Tailwind CSS · AWS Amplify · API Gateway (HTTP API) · AWS Lambda (Node.js 20) · Amazon DynamoDB (`ap-south-1`)  
+**Deployment Status:** Runs out of the box in **Local Demo Mode** (zero AWS billing required). Complete AWS SAM serverless backend is implemented, validated with `sam validate` & `sam build`, and verified with automated tests (`npm.cmd test`). *No live AWS cloud resources have been deployed.*
 
 ---
 

@@ -357,8 +357,6 @@ Resources:
             TableName: !Ref ShelterRequestsTable
         - DynamoDBCrudPolicy:
             TableName: !Ref DeliveriesTable
-        - DynamoDBReadPolicy:
-            TableName: !Ref SheltersTable
       Events:
         ListBundles:
           Type: HttpApi
